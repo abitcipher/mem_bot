@@ -33,6 +33,10 @@ children = [
 ]
 ```
 
+To recognise a request sent again, or to answer it later, define `handle_request/4` instead:
+it gets the request's id as well. Return `:noreply`, then answer with
+`MemBot.answer(user, id, body)`.
+
 Later, without a request:
 
 ```elixir
