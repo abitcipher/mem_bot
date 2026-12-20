@@ -47,8 +47,10 @@ MemBot.card()   # the service's pairing card, for the Mini App's package
 Values have no floats and nest at most eight levels: MEM's wire format carries no more.
 `MemBot.Value.check/1` tells you before anything is sent.
 
-The local link is specified in MEM's `spec/botd-link.md` (CC BY 4.0); the node's own
-documentation is in the Mini App guide.
+The local link is specified in MEM's
+[`spec/botd-link.md`](https://github.com/abitcipher/mem_common/blob/main/spec/botd-link.md)
+(CC BY 4.0); the node itself is described in the
+[Mini App guide](https://github.com/abitcipher/mem_common/blob/main/docs/mini-apps.md).
 
 ### Develop
 
