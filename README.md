@@ -37,6 +37,12 @@ To recognise a request sent again, or to answer it later, define `handle_request
 it gets the request's id as well. Return `:noreply`, then answer with
 `MemBot.answer(user, id, body)`.
 
+`handle_request/2` gets the whole request as a `MemBot.Request`, including when the phone says
+it sent it (`sent_at`), how long it travelled (`age_ms`) and when the node received it
+(`received_at`). The phone's clock is its owner's claim: if you record when something
+happened, keep your own time too and compare `sent_at` with
+`MemBot.Request.expected_sent_at(request)`.
+
 Later, without a request:
 
 ```elixir

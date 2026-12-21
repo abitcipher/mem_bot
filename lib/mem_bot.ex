@@ -60,7 +60,15 @@ defmodule MemBot do
   @callback handle_request(user :: user(), id :: String.t(), action :: String.t(), data :: term()) ::
               {:reply, map()} | {:reply, :data, term()} | :noreply
 
-  @optional_callbacks handle_request: 3, handle_request: 4
+  @doc """
+  The same with the whole request (`MemBot.Request`): its id, action and data, and when it was
+  sent, how long it travelled and when the node received it. When a handler defines this one,
+  it is called instead of the others.
+  """
+  @callback handle_request(user :: user(), request :: MemBot.Request.t()) ::
+              {:reply, map()} | {:reply, :data, term()} | :noreply
+
+  @optional_callbacks handle_request: 2, handle_request: 3, handle_request: 4
 
   @retry_ms 1_000
   @max_retry_ms 30_000
@@ -132,7 +140,7 @@ defmodule MemBot do
       handler: Keyword.fetch!(opts, :handler)
     }
 
-    # Which handle_request/3,4 it defines is asked per request: load it first (in interactive
+    # Which handle_request/2,3,4 it defines is asked per request: load it first (in interactive
     # mode a module is loaded only when first called).
     {:module, _} = Code.ensure_loaded(state.handler)
 
@@ -245,18 +253,13 @@ defmodule MemBot do
     %{state | card: card}
   end
 
-  defp handle_message(state, %{
-         "type" => "request",
-         "user" => user,
-         "id" => id,
-         "action" => action,
-         "data" => data
-       }) do
+  defp handle_message(
+         state,
+         %{"type" => "request", "user" => user, "id" => id, "action" => action, "data" => _} = m
+       ) do
     answer =
       try do
-        if function_exported?(state.handler, :handle_request, 4),
-          do: state.handler.handle_request(user, id, action, data),
-          else: state.handler.handle_request(user, action, data)
+        call_handler(state.handler, user, MemBot.Request.from_message(m))
       rescue
         e ->
           Logger.error("MemBot: handler failed on #{inspect(action)}: " <> Exception.message(e))
@@ -283,6 +286,19 @@ defmodule MemBot do
   end
 
   defp handle_message(state, _message), do: state
+
+  defp call_handler(handler, user, request) do
+    cond do
+      function_exported?(handler, :handle_request, 2) ->
+        handler.handle_request(user, request)
+
+      function_exported?(handler, :handle_request, 4) ->
+        handler.handle_request(user, request.id, request.action, request.data)
+
+      true ->
+        handler.handle_request(user, request.action, request.data)
+    end
+  end
 
   # Answers from the handler: nobody waits for them, so a refusal is only logged.
   defp reply(state, user, id, kind, body) do

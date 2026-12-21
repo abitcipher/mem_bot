@@ -73,6 +73,17 @@ defmodule MemBotTest do
     def handle_request(_user, id, _action, _data), do: {:reply, %{"id" => id}}
   end
 
+  defmodule RequestHandler do
+    @moduledoc false
+    @behaviour MemBot
+
+    @impl true
+    def handle_request(user, %MemBot.Request{} = request) do
+      send(:persistent_term.get(:mem_bot_test), {:request, user, request})
+      {:reply, %{"action" => request.action}}
+    end
+  end
+
   setup do
     :persistent_term.put(:mem_bot_test, self())
 
@@ -142,6 +153,43 @@ defmodule MemBotTest do
            } = update
 
     assert is_integer(ref)
+  end
+
+  test "a handler of the whole request gets its id and times", %{url: url} do
+    {_bot, node} = linked(url, RequestHandler)
+
+    send(
+      node,
+      {:send,
+       %{
+         type: "request",
+         user: @user,
+         id: @id,
+         action: "count",
+         data: %{"value" => []},
+         sent_at: 1_792_022_400_000,
+         age_ms: 600_000,
+         received_at: 1_792_023_000_000
+       }}
+    )
+
+    assert_receive {:request, @user, request}
+
+    assert %MemBot.Request{
+             id: @id,
+             action: "count",
+             data: %{"value" => []},
+             sent_at: ~U[2026-10-15 00:00:00.000Z],
+             age_ms: 600_000,
+             received_at: ~U[2026-10-15 00:10:00.000Z]
+           } = request
+
+    assert MemBot.Request.expected_sent_at(request) == ~U[2026-10-15 00:00:00.000Z]
+    assert_receive {:from_service, %{"in_reply_to" => @id, "body" => %{"action" => "count"}}}
+
+    # From an older node, without times.
+    send(node, {:send, %{type: "request", user: @user, id: @id, action: "old", data: %{}}})
+    assert_receive {:request, @user, %MemBot.Request{action: "old", sent_at: nil, age_ms: nil}}
   end
 
   test "a handler with the request's id gets it, and may answer later", %{url: url} do
